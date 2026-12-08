@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Club Events Client</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 24px auto; padding: 0 16px; }
+        section { border: 1px solid #ccc; padding: 14px; margin-bottom: 16px; border-radius: 6px; }
+        h2 { margin-top: 0; font-size: 1.1rem; }
+        input, button { padding: 6px 10px; margin: 4px 4px 4px 0; }
+        #errorBox { background: #ffe6e6; border: 1px solid #cc0000; color: #990000; padding: 10px; margin-bottom: 16px; display: none; }
+        #statusBox { background: #e6ffed; border: 1px solid #2ea44f; color: #1b5e20; padding: 10px; margin-bottom: 16px; display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+    </style>
+</head>
+<body>
+<h1>Club Events API — Client (R10)</h1>
+
+<div id="errorBox"></div>
+<div id="statusBox"></div>
+
+<!-- 1. Log in and keep the token -->
+<section>
+    <h2>1. Login</h2>
+    <input id="username" value="mina" placeholder="Username (mina / omar / admin)" />
+    <input id="password" type="password" value="password123" placeholder="Password" />
+    <button onclick="login()">Log In</button>
+    <p id="authInfo">Not logged in</p>
+</section>
+
+<!-- 2. Show the list of parents (P2) -->
+<section>
+    <h2>2. Events List (P2)</h2>
+    <input id="minSeats" type="number" placeholder="Optional minSeats filter" />
+    <button onclick="loadEvents()">Load Events</button>
+    <table>
+        <thead>
+        <tr><th>ID</th><th>Title</th><th>Location</th><th>Seats (Taken/Max)</th><th>Date</th></tr>
+        </thead>
+        <tbody id="eventsBody"></tbody>
+    </table>
+</section>
+
+<!-- 3. Create a child (C1) -->
+<section>
+    <h2>3. Sign Up for an Event (C1)</h2>
+    <input id="eventId" type="number" placeholder="Event ID (e.g. 4)" />
+    <input id="guests" type="number" value="0" placeholder="Guests (0-3)" />
+    <input id="note" placeholder="Optional note" />
+    <button onclick="createSignup()">Sign Up</button>
+</section>
+
+<!-- 4. Show the logged-in user's children (C3) -->
+<section>
+    <h2>4. My Signups (C3)</h2>
+    <button onclick="loadMySignups()">Load My Signups</button>
+    <table>
+        <thead>
+        <tr><th>Signup ID</th><th>Event</th><th>Guests</th><th>Note</th><th>Created At</th></tr>
+        </thead>
+        <tbody id="mySignupsBody"></tbody>
+    </table>
+</section>
+
+<script>
+    const API = "http://localhost:8080";
+    let token = "";
+
+    function showError(msg) {
+      const errBox = document.getElementById("errorBox");
+      const okBox = document.getElementById("statusBox");
+      okBox.style.display = "none";
+      errBox.textContent = "Server Error: " + msg;
+      errBox.style.display = "block";
+    }
+
+    function showStatus(msg) {
+      const errBox = document.getElementById("errorBox");
+      const okBox = document.getElementById("statusBox");
+      errBox.style.display = "none";
+      okBox.textContent = msg;
+      okBox.style.display = "block";
+    }
+
+    async function handleResponse(res) {
+      if (!res.ok) {
+        let errMsg = "HTTP " + res.status;
+        try {
+          const data = await res.json();
+          if (data.message) errMsg = `${data.status} ${data.error}: ${data.message}`;
+        } catch (_) {}
+        showError(errMsg);
+        throw new Error(errMsg);
+      }
+      return res.json();
+    }
+
+    // 1. Log in and keep the token (A2)
+    async function login() {
+      const username = document.getElementById("username").value;
+      const password = document.getElementById("password").value;
+      const res = await fetch(`${API}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await handleResponse(res);
+      token = data.token;
+      document.getElementById("authInfo").textContent = `Logged in as ${data.username} (${data.role})`;
+      showStatus(`Logged in as ${data.username}! Token saved.`);
+      loadEvents();
+      loadMySignups();
+    }
+
+    // 2. Show list of parents (P2)
+    async function loadEvents() {
+      const minSeats = document.getElementById("minSeats").value;
+      const url = minSeats ? `${API}/api/events?minSeats=${minSeats}` : `${API}/api/events`;
+      const res = await fetch(url);
+      const events = await handleResponse(res);
+      const tbody = document.getElementById("eventsBody");
+      tbody.innerHTML = events.map(e => `
+        <tr>
+          <td>${e.id}</td>
+          <td>${e.title}</td>
+          <td>${e.location}</td>
+          <td>${e.seatsTaken} / ${e.maxSeats} (${e.seatsRemaining} free)</td>
+          <td>${e.eventDate}</td>
+        </tr>
+      `).join("");
+    }
+
+    // 3. Create a child (C1)
+    async function createSignup() {
+      const eventId = document.getElementById("eventId").value;
+      const guests = Number(document.getElementById("guests").value);
+      const note = document.getElementById("note").value;
+      const res = await fetch(`${API}/api/events/${eventId}/signups`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ guests, note })
+      });
+      const created = await handleResponse(res);
+      showStatus(`Signed up for "${created.eventTitle}" (Signup ID: ${created.id})!`);
+      loadEvents();
+      loadMySignups();
+    }
+
+    // 4. Show logged-in user's children (C3)
+    async function loadMySignups() {
+      const res = await fetch(`${API}/api/signups/mine`, {
+        headers: { "Authorization": `Bearer ${token}` }
+      });
+      const signups = await handleResponse(res);
+      const tbody = document.getElementById("mySignupsBody");
+      tbody.innerHTML = signups.map(s => `
+        <tr>
+          <td>${s.id}</td>
+          <td>${s.eventTitle} (Event #${s.eventId})</td>
+          <td>${s.guests}</td>
+          <td>${s.note || "-"}</td>
+          <td>${s.createdAt}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Load public events automatically on page open
+    loadEvents();
+</script>
+</body>
+</html>

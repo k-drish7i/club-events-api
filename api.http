@@ -1,0 +1,232 @@
+### =========================================================================
+### Club Events API — Full End-to-End Test Suite (Run after reset.sql)
+### =========================================================================
+
+### A1: Signup new user (201)
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{
+  "username": "sara",
+  "password": "password123"
+}
+
+### A1 Failure: Duplicate username (409)
+POST http://localhost:8080/api/auth/signup
+Content-Type: application/json
+
+{
+  "username": "mina",
+  "password": "password123"
+}
+
+### A2: Login as admin (200 + token)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "password123"
+}
+
+> {% client.global.set("adminToken", response.body.token); %}
+
+### A2: Login as mina (200 + token)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "mina",
+  "password": "password123"
+}
+
+> {% client.global.set("minaToken", response.body.token); %}
+
+### A2: Login as omar (200 + token)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "omar",
+  "password": "password123"
+}
+
+> {% client.global.set("omarToken", response.body.token); %}
+
+### A2 Failure: Wrong password (401)
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "mina",
+  "password": "wrongpassword"
+}
+
+### =========================================================================
+### PARENT ENDPOINTS (P1 - P5)
+### =========================================================================
+
+### P1: Admin creates a new event (201 + Location)
+POST http://localhost:8080/api/events
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Spring Boot Hackathon",
+  "location": "Innovation Hub 401",
+  "maxSeats": 25,
+  "eventDate": "2026-12-30"
+}
+
+### P1 Failure (Rule D): Regular user calls admin endpoint (403)
+POST http://localhost:8080/api/events
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{
+  "title": "Unauthorized Event",
+  "location": "Room 101",
+  "maxSeats": 10,
+  "eventDate": "2026-12-30"
+}
+
+### P1 Failure: No token provided (401)
+POST http://localhost:8080/api/events
+Content-Type: application/json
+
+{
+  "title": "No Token Event",
+  "location": "Room 101",
+  "maxSeats": 10,
+  "eventDate": "2026-12-30"
+}
+
+### P1 Failure: Bean validation fails - blank title (400)
+POST http://localhost:8080/api/events
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "location": "Room 101",
+  "maxSeats": 10,
+  "eventDate": "2026-12-30"
+}
+
+### P2: List all events (200)
+GET http://localhost:8080/api/events
+
+### P2: Filter events with minSeats=25 (200)
+GET http://localhost:8080/api/events?minSeats=25
+
+### P2 Failure: Bad filter minSeats=0 (400)
+GET http://localhost:8080/api/events?minSeats=0
+
+### P3: Get single event by ID (200)
+GET http://localhost:8080/api/events/1
+
+### P3 Failure: Event not found (404)
+GET http://localhost:8080/api/events/999
+
+### P4: Admin updates event 5 (200)
+PUT http://localhost:8080/api/events/5
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Spring Boot Hackathon (Updated)",
+  "location": "Main Hall",
+  "maxSeats": 40,
+  "eventDate": "2026-12-30"
+}
+
+### P5 Failure: Delete event 1 that still has signups (409)
+DELETE http://localhost:8080/api/events/1
+Authorization: Bearer {{adminToken}}
+
+### P5: Delete event 5 that has no signups (204)
+DELETE http://localhost:8080/api/events/5
+Authorization: Bearer {{adminToken}}
+
+### =========================================================================
+### CHILD ENDPOINTS (C1 - C6) & RULES A, B, C
+### =========================================================================
+
+### C1: omar signs up for event 4 with 1 guest (201 + Location)
+POST http://localhost:8080/api/events/4/signups
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{
+  "guests": 1,
+  "note": "Coming with a friend"
+}
+
+### C1 Failure (Rule A): mina already signed up for event 2 (409)
+POST http://localhost:8080/api/events/2/signups
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{
+  "guests": 0,
+  "note": "Duplicate signup"
+}
+
+### C1 Failure (Rule B - capacity): omar tries to sign up for full event 2 (400)
+POST http://localhost:8080/api/events/2/signups
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{
+  "guests": 0,
+  "note": "Event 2 has 0 free seats"
+}
+
+### C1 Failure (Rule B - @Max(3) validation): guests = 5 (400)
+POST http://localhost:8080/api/events/4/signups
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{
+  "guests": 5,
+  "note": "Too many guests"
+}
+
+### C2: Anyone lists signups for event 1 (200)
+GET http://localhost:8080/api/events/1/signups
+
+### C3: mina views her own signups (200)
+GET http://localhost:8080/api/signups/mine
+Authorization: Bearer {{minaToken}}
+
+### C4: omar views his own signup 4 (200)
+GET http://localhost:8080/api/signups/4
+Authorization: Bearer {{omarToken}}
+
+### C4 Failure (Rule C): omar tries to view mina's signup 1 (403)
+GET http://localhost:8080/api/signups/1
+Authorization: Bearer {{omarToken}}
+
+### C5: mina updates her own signup 1 on full event 2 keeping 2 guests (200)
+PUT http://localhost:8080/api/signups/1
+Authorization: Bearer {{minaToken}}
+Content-Type: application/json
+
+{
+  "guests": 2,
+  "note": "Updated note — keeping 2 guests works!"
+}
+
+### C5 Failure (Rule C): omar tries to update mina's signup 1 (403)
+PUT http://localhost:8080/api/signups/1
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{
+  "guests": 1,
+  "note": "Hacking mina's signup"
+}
+
+### C6: omar deletes his new signup 7 (204)
+DELETE http://localhost:8080/api/signups/7
+Authorization: Bearer {{omarToken}}
