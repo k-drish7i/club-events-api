@@ -34,9 +34,9 @@ CREATE TABLE signups (
 
 -- Password for all 3 sample accounts is: password123
 INSERT INTO app_users (id, username, password_hash, role) VALUES
-(1, 'admin', '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'ADMIN'),
-(2, 'mina',  '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'USER'),
-(3, 'omar',  '$2a$10$8.UnVuG9HHgffUDAlk8qfOuVGkqRzgVymGe07xd00DMxs.AQubh4a', 'USER');
+(1, 'admin', '$2a$10$YnKFRDHTIPCuCmulTioS8.xyxfNDBhw6c49E0DSa6729dYyNn01Oi', 'ADMIN'),
+(2, 'mina',  '$2a$10$YnKFRDHTIPCuCmulTioS8.xyxfNDBhw6c49E0DSa6729dYyNn01Oi', 'USER'),
+(3, 'omar',  '$2a$10$YnKFRDHTIPCuCmulTioS8.xyxfNDBhw6c49E0DSa6729dYyNn01Oi', 'USER');
 
 -- 4 Events (Event 2 has max_seats = 3 so it is full right after reset)
 INSERT INTO events (id, title, location, max_seats, event_date) VALUES
